@@ -1,5 +1,16 @@
 # 进度
 
+## 2026-12-01 — MCP 服务（0.4.0）
+
+用户希望拾影能配合 AI 使用，在 agent 里一句话下载。按已确认方案新增 app/src/mcp.mjs（stdio），只提供 download_video 一个工具，复用 core.mjs 的 download() 和 worker.mjs 的 validateRequest；Mac 应用、命令行和下载核心未改。
+
+- 依赖：@modelcontextprotocol/sdk 1.32.2、zod 4.6.7，锁定版本，只装在 app/node_modules。本机 npm 缓存目录有权限问题（属于 root 的子目录），安装时改用临时缓存目录，没有修改系统。
+- 行为：链接不支持或参数错误时直接报错，不启动浏览器；进度转成 MCP 进度通知；客户端取消会中止下载；同一服务一次只跑一个任务。
+- 测试：新增 6 项 MCP 测试（握手和工具定义、非法输入、成功结果和进度、并发拒绝、取消、stdout 只有协议消息），npm test 共 28 项通过；check 与 test:media 通过。
+- 真实下载：用 SDK 客户端经 MCP 下载 B站 BV13rJX69E6W 的 1080P，收到 11 条进度，结果 1920×1080、213.82 秒、34,780,462 字节、有声音、整段解码通过，保存在 scratch/gui-validation/（任务 dbe18eff）。
+- README 新增「在 AI agent 里用」，给出 Claude Code、Claude 桌面版、Cursor、Codex 的配置。
+
+
 ## 2026-12-01 — 改名「拾影」、界面重做、准备公开
 
 用户觉得原界面不好看，要求改名、重新设计并公开到 GitHub。先定名「片刻」，用户看过后否掉，最终定为「拾影」(shiying)。

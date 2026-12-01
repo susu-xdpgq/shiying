@@ -55,6 +55,54 @@ npm start -- --url 'https://www.bilibili.com/video/BV13rJX69E6W'
 
 也可以双击根目录的 `开始下载.command`。
 
+## 在 AI agent 里用（MCP）
+
+拾影带一个 MCP 服务，接上之后可以直接在 Claude、Cursor、Codex 里说「帮我把这个 B站视频下载到桌面：链接」，agent 会调用拾影下载，并告诉你文件存在哪、分辨率和时长。
+
+它和上面的应用、命令行是同一套下载代码，登录状态和默认保存位置也共用，不想用 MCP 就不用管这一节。
+
+先按「安装和构建」装好依赖（`npm ci`），下面的 `/path/to/shiying` 换成你克隆下来的项目路径。
+
+**Claude Code**
+
+```bash
+claude mcp add shiying -- node /path/to/shiying/app/src/mcp.mjs
+```
+
+**Claude 桌面版**（`~/Library/Application Support/Claude/claude_desktop_config.json`）、**Cursor**（`~/.cursor/mcp.json`）
+
+```json
+{
+  "mcpServers": {
+    "shiying": {
+      "command": "node",
+      "args": ["/path/to/shiying/app/src/mcp.mjs"]
+    }
+  }
+}
+```
+
+**Codex**（`~/.codex/config.toml`）
+
+```toml
+[mcp_servers.shiying]
+command = "node"
+args = ["/path/to/shiying/app/src/mcp.mjs"]
+```
+
+服务只提供一个工具 `download_video`：
+
+- `input`：抖音分享文字、抖音链接或 B站 BV 链接。
+- `quality`：`auto`（默认）或 `1080`（仅 B站）。
+- `output_dir`：保存目录的绝对路径，不填就存到项目的 `downloads/`。
+
+注意：
+
+- 第一次用或登录过期时，会在你电脑上弹出 Chrome 窗口，要你自己登录，agent 替你登录不了。
+- 一次只能下载一个视频，应用和 agent 也不能同时下载。
+- 一个视频可能要几分钟。服务会持续发进度，但如果你的客户端还是超时，就把它的工具超时调长，比如 Claude Code 可以设置环境变量 `MCP_TOOL_TIMEOUT=600000`。
+- `node` 要是 22 或更高版本；如果客户端找不到 `node`，把 `command` 换成它的完整路径（终端里运行 `which node` 查看）。
+
 ## 支持范围
 
 支持：
@@ -76,6 +124,7 @@ npm run test:media  # 用合成素材测音画合并和解码
 ```
 
 - `app/src/`：下载核心（Node + playwright-core + ffmpeg-static）。
+- `app/src/mcp.mjs`：给 AI agent 用的 MCP 服务。
 - `app/macos/`：SwiftUI 界面，通过逐行 JSON 和 Node worker 通信。
 - `docs/spec.md`：产品范围和验收标准；`docs/progress.md`：开发记录。
 

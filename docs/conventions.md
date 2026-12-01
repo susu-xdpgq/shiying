@@ -8,6 +8,7 @@
 - app/macos/Shiying.swift：「拾影」原生界面（SwiftUI/AppKit）。
 - app/macos/MakeIcon.swift：应用图标的原生矢量绘制源；构建时生成 build/Shiying.iconset 和应用内 ShiyingIcon.icns，不修改系统图标缓存。
 - app/src/worker.mjs：原生界面的逐行 JSON IPC 入口，复用 core.mjs。
+- app/src/mcp.mjs：给 AI agent 用的 MCP 服务（stdio），复用 core.mjs 和 worker.mjs 的校验；标准输出只写协议消息。测试 app/tests/mcp.test.mjs 纳入 npm test，不联网、不启动浏览器。
 - build/：生成的「拾影.app」和 Swift 模块缓存，不提交；不自动删除。
 - scratch/gui-validation/：本轮图形界面真实下载验收文件、界面截图与测试记录，不提交；不自动删除。
 - app/package.json、app/package-lock.json：本地依赖和命令。

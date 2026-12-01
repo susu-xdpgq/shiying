@@ -45,3 +45,11 @@ Node.js 22 + 项目本地 playwright-core + ffmpeg-static；使用本机 Chrome 
 公开：用户确认界面效果后，才以 MIT 许可公开到 GitHub 仓库 shiying；公开版从清理后的单个首提交开始，本地原历史保留为 archive/pre-public 分支，不删除。推送前再次征得用户同意。
 安装（2026-12-01 用户要求）：build.sh 加可选参数 --install，构建后把应用复制到 /Applications/拾影.app（先移除旧副本再复制），默认不加参数时行为不变；README 写明这一步及「项目目录要保留」。不做自包含 .dmg 分发。
 验收：npm test / check / test:media 通过；build.sh 构建出 build/拾影.app；浅色、深色截图检查各状态；B站样例经新界面真实下载成功（产物放 scratch/gui-validation/）。
+
+## 阶段五：MCP 服务（2026-12-01，用户已确认方案）
+作用：让 Claude、Cursor、Codex 等 AI agent 通过 MCP 直接下载抖音和 B站视频。新增入口，不替代 Mac 应用和命令行；三者共用 download()、专用浏览器登录目录和默认 downloads/。
+入口：app/src/mcp.mjs，stdio 传输，由 agent 在本机启动；服务名 shiying，仅一个工具 download_video。参数 input（必填，分享文字或链接）、quality（auto|1080，默认 auto）、output_dir（可选，绝对路径，默认项目 downloads/）。返回一句可读摘要和结构化结果（路径、标题、平台、分辨率、时长、大小、校验结果）。
+行为：校验复用 worker.mjs 的 validateRequest；等待上限 600 秒；onProgress 转为 MCP 进度通知；客户端取消即中止下载；同一服务内一次只运行一个任务，并发请求直接报错；需要登录时提示用户在弹出的 Chrome 窗口操作。标准输出只承载协议消息。
+依赖：新增 @modelcontextprotocol/sdk 与 zod，锁定版本，仅装在 app/node_modules。
+不做：不改下载核心、Mac 界面、worker 协议；不做网络端 MCP、批量队列、额外工具或自包含安装包。
+验收：npm test（含新增 MCP 测试，不联网、不启动浏览器）/ check / test:media 通过；经 MCP 客户端真实下载 B站样例到 scratch/gui-validation/，收到进度且结果通过完整解码；在 Claude Code 中注册后可用一句话完成下载；Mac 应用行为不变。推送前再次征得用户同意。
