@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { runFfmpeg, probe, mergeAndVerify } from '../src/media.mjs';
+import { projectRoot } from '../src/core.mjs';
+
+test('生成独立音画、无损合并、全量解码，并拒绝覆盖和无声音结果', async () => {
+  const dir = path.join(projectRoot, 'scratch', 'tests', randomUUID());
+  await mkdir(dir, { recursive: true });
+  const video = path.join(dir, 'video.mp4');
+  const audio = path.join(dir, 'audio.m4a');
+  const out = path.join(dir, 'combined.mp4');
+  assert.equal((await runFfmpeg(['-n', '-f', 'lavfi', '-i', 'testsrc2=size=160x240:rate=24', '-t', '2', '-c:v', 'libx264', video])).code, 0);
+  assert.equal((await runFfmpeg(['-n', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100', '-t', '2', '-c:a', 'aac', audio])).code, 0);
+  assert.equal((await probe(video)).audio, false);
+  const result = await mergeAndVerify(video, audio, out);
+  assert.equal(result.audio, true);
+  assert.equal(result.video, true);
+  assert.equal(result.width, 160);
+  assert.ok(Math.abs(result.duration - 2) < .1);
+  const before = await readFile(out);
+  await assert.rejects(mergeAndVerify(video, audio, out), /合并失败/);
+  assert.deepEqual(await readFile(out), before);
+  await assert.rejects(mergeAndVerify(video, video, path.join(dir, 'silent.mp4')), /合并失败/);
+  const corrupt = path.join(dir, 'corrupt.mp4');
+  await writeFile(corrupt, 'not a media file');
+  assert.equal((await probe(corrupt)).video, false);
+});
