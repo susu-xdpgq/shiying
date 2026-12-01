@@ -43,4 +43,5 @@ Node.js 22 + 项目本地 playwright-core + ffmpeg-static；使用本机 Chrome 
 视觉：去掉深绿侧边栏，改为单栏居中的小窗口；墨绿主色 + 米白底，跟随系统浅色/深色；一个主按钮；任务区按空闲/进行中/出错/完成切换，进行中显示「解析 · 下载 · 校验」三步。图标同步重做。
 不做：不改下载核心与 worker 协议，不加队列、持久历史或新依赖；本地项目目录不改名。
 公开：用户确认界面效果后，才以 MIT 许可公开到 GitHub 仓库 shiying；公开版从清理后的单个首提交开始，本地原历史保留为 archive/pre-public 分支，不删除。推送前再次征得用户同意。
+安装（2026-12-01 用户要求）：build.sh 加可选参数 --install，构建后把应用复制到 /Applications/拾影.app（先移除旧副本再复制），默认不加参数时行为不变；README 写明这一步及「项目目录要保留」。不做自包含 .dmg 分发。
 验收：npm test / check / test:media 通过；build.sh 构建出 build/拾影.app；浅色、深色截图检查各状态；B站样例经新界面真实下载成功（产物放 scratch/gui-validation/）。

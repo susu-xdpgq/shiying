@@ -25,12 +25,12 @@
 ```bash
 git clone https://github.com/susu-xdpgq/shiying.git
 cd shiying/app && npm ci && cd ..
-bash app/macos/build.sh
+bash app/macos/build.sh --install
 ```
 
-构建产物是 `build/拾影.app`，在 Finder 里双击打开。
+构建完会自动装到「应用程序」文件夹，在启动台或 Spotlight 里搜「拾影」就能打开。不加 `--install` 则只生成 `build/拾影.app`，不碰「应用程序」。
 
-这是本机构建版本：应用会引用当前项目目录和本机的 Node，所以项目目录要保留，不能单独把 `.app` 拷到别的电脑用。
+这是本机构建版本：应用会从项目目录读取下载代码、使用本机的 Node，所以**项目目录要保留**，挪走或删掉后应用就打不开下载功能；也不能单独把 `.app` 拷到别的电脑用。改了界面代码后，重新运行上面的构建命令即可更新。
 
 ## 使用
 

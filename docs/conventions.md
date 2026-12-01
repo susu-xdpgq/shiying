@@ -25,4 +25,4 @@
 外部 URL 不拼接成 shell 命令；子进程用参数数组。日志只写阶段、字节数、公开视频ID、摘要，不输出签名 URL/Cookie。
 
 验证：cd app && npm test；npm run check；npm run test:media。真实网络：npm start -- --url '分享文字或链接'。每次功能变更先运行相应自动测试，再按需验证真实样例。
-原生界面：在项目根运行 bash app/macos/build.sh；IPC 测试纳入 npm test。桌面视觉和交互验收使用原生应用窗口。
+原生界面：在项目根运行 bash app/macos/build.sh；加 --install 时额外复制到 /Applications/拾影.app（仅替换同名旧副本）；IPC 测试纳入 npm test。桌面视觉和交互验收使用原生应用窗口。
