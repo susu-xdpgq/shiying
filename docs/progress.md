@@ -1,10 +1,12 @@
 # 进度
 
-## 2026-12-06 — 安装包窗口引导（0.5.1，未发布）
+## 2026-12-06 — 安装包窗口引导（0.5.1）
 
 打开 dmg 时显示固定 600×400 的窗口：左边拾影、中间箭头、右边「应用程序」，下面写「把『拾影』拖到右边的『应用程序』」和「装好后从『应用程序』里打开」。背景由 app/macos/MakeDMGBackground.swift 绘制（1x/2x 合成 TIFF），build.sh --dmg 先做可写 HFS+ 镜像，用访达脚本设窗口、图标位置和背景，再转成压缩镜像。
 
 验证：build.sh --dmg 成功，dmg 58 MB（HFS+ 压缩比原 APFS 的 73 MB 小）；hdiutil verify 通过；挂载后包内应用与 build/拾影.app 逐文件一致，codesign --verify --deep --strict 通过；双击打开 dmg，浅色、深色模式下分别截图确认布局，深色时访达仍用深色字显示图标名称，清晰可读（scratch/gui-validation/dmg-window-light.jpg、dmg-window-dark.jpg）。
+
+发布：用户确认后推送 e74f3f5，创建 GitHub Release v0.5.1（非草稿、非预发布），附 dmg（60,569,368 字节，SHA-256 4133a210bc1e18704116d3d188cfb8251b953d61df5a7f13b07fc12637fb14a0）、.sha256 和 ffmpeg-9.0.3.tar.xz；releases/latest 指向 v0.5.1。
 
 ## 2026-12-06 — 免费安装包（0.5.0）
 
