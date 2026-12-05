@@ -8,6 +8,7 @@
 - app/vendor/：prepare-runtime.sh 生成的 ffmpeg（LGPL）、Node 官方发布包及源码缓存，不提交；media.mjs 只调用 app/vendor/ffmpeg。
 - app/macos/Shiying.swift：「拾影」原生界面（SwiftUI/AppKit）。
 - app/macos/MakeIcon.swift：应用图标的原生矢量绘制源；构建时生成 build/Shiying.iconset 和应用内 ShiyingIcon.icns，不修改系统图标缓存。
+- app/macos/MakeDMGBackground.swift：安装包窗口背景（拾影图标 → 箭头 → 「应用程序」）的原生绘制源；build.sh --dmg 生成 1x/2x 合成的 background.tiff，放进 dmg 的隐藏目录 .background/，由访达脚本设定窗口大小与两个图标的位置。背景尺寸和图标坐标只在 build.sh 里定义一次，绘制脚本从参数读取。
 - app/src/worker.mjs：原生界面的逐行 JSON IPC 入口，复用 core.mjs。
 - app/src/mcp.mjs：给 AI agent 用的 MCP 服务（stdio），复用 core.mjs 和 worker.mjs 的校验；标准输出只写协议消息。测试 app/tests/mcp.test.mjs 纳入 npm test，不联网、不启动浏览器。
 - build/：生成的「拾影.app」、Shiying-<版本>-macOS-arm64.dmg 及其 .sha256、Swift 模块缓存，不提交；不自动删除。

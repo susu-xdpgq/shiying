@@ -63,3 +63,9 @@ Node.js 22 + 项目本地 playwright-core + ffmpeg（阶段六起改为自行编
 AV1：LGPL 版无 AV1 软件解码，B站选流排除 AV1，同画质按 H.264、HEVC 优先；某画质只有 AV1 时视为该画质不可用（自动画质会退到下一档，指定 1080P 则明确失败）。
 发布：本地验收通过后，dmg、SHA-256 与发布说明经用户过目同意，才推送并创建 GitHub Release v0.5.0；按 LGPL，同一 Release 附上 ffmpeg 官方源码包，应用内 licenses/ 附编译参数、编译脚本和 IJG 署名。打包前检查 node_modules 与锁文件一致，不带入多余依赖。
 验收：npm test / check / test:media 通过；prepare-runtime.sh 产出的 ffmpeg 经 -L 确认 LGPL、无 nonfree，otool -L 仅系统库；dmg 通过 hdiutil verify，应用通过 codesign --verify --deep --strict，包内无 /Users/ 绝对路径，三个程序均为 arm64；带隔离标记的 dmg 拖装放行后，在项目目录不可用时完成抖音与 B站 1080P 真实下载；安装版 MCP 与源码版 CLI 共用登录；覆盖安装后登录仍在。
+
+## 阶段六补充：安装包窗口引导（0.5.1，2026-12-06，用户已选）
+给谁：从 GitHub 下载 dmg 的普通用户。问题：打开 dmg 后只看到两个图标，有人会直接双击运行，推出 dmg 或重启后应用「不见了」。做成标准：打开 dmg 自动显示固定大小的窗口，左边拾影、右边「应用程序」，中间箭头和「拖到右边即可安装」的说明，浅色与深色系统下图标名称都看得清。
+不做：应用内检测与自动移到「应用程序」（工作台会话的方案），等有用户反馈再议；不改应用代码与下载逻辑。
+做法：构建时用访达脚本给可写 dmg 设好窗口和背景，再转成压缩只读 dmg；首次构建需在系统弹窗中允许控制「访达」。
+验收：build.sh --dmg 成功；挂载新 dmg 截图确认布局；hdiutil verify 通过；发布前经用户同意。

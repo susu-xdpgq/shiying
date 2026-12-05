@@ -1,6 +1,6 @@
 {
   "name": "shiying",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "拾影：下载抖音和 B站视频（需登录）",

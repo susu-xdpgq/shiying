@@ -79,12 +79,51 @@ fi
 if $dmg; then
   stage="$project_dir/build/dmg-stage"
   image="$project_dir/build/Shiying-$version-macOS-arm64.dmg"
-  rm -rf "$stage" "$image"
-  mkdir -p "$stage"
+  writable="$project_dir/build/dmg-writable.dmg"
+  volume="/Volumes/拾影"
+  # Window layout (Finder points; icon positions are centers). MakeDMGBackground.swift draws to match.
+  win_w=600 win_h=400 app_x=150 apps_x=450 icon_y=170 icon_size=128
+  [[ ! -e "$volume" ]] || fail "$volume 已挂载，请先推出它"
+  rm -rf "$stage" "$image" "$writable"
+  mkdir -p "$stage/.background"
   ditto "$app_bundle" "$stage/拾影.app"
   ln -s /Applications "$stage/应用程序"
-  hdiutil create -quiet -volname 拾影 -srcfolder "$stage" -format UDZO -ov "$image"
-  rm -rf "$stage"
+  xcrun swift -module-cache-path "$project_dir/build/module-cache" "$app_dir/macos/MakeDMGBackground.swift" \
+    "$project_dir/build/dmg-background" "$win_w" "$win_h" "$app_x" "$apps_x" "$icon_y" "$icon_size"
+  tiffutil -cathidpicheck "$project_dir/build/dmg-background/background.png" \
+    "$project_dir/build/dmg-background/background@2x.png" -out "$stage/.background/background.tiff"
+  # Lay out a writable image with Finder (first run asks to allow controlling Finder), then compress it.
+  hdiutil create -quiet -volname 拾影 -srcfolder "$stage" -fs HFS+ -format UDRW -size 400m "$writable"
+  hdiutil attach -quiet -readwrite -noverify -noautoopen "$writable"
+  osascript - "$win_w" "$win_h" "$app_x" "$apps_x" "$icon_y" "$icon_size" <<'APPLESCRIPT' || { hdiutil detach -quiet "$volume"; fail '访达排版失败：请在「系统设置 → 隐私与安全性 → 自动化」里允许控制「访达」后重试'; }
+on run argv
+  set {winW, winH, appX, appsX, iconY, iconSize} to {item 1 of argv as integer, item 2 of argv as integer, item 3 of argv as integer, item 4 of argv as integer, item 5 of argv as integer, item 6 of argv as integer}
+  tell application "Finder"
+    tell disk "拾影"
+      open
+      set current view of container window to icon view
+      set toolbar visible of container window to false
+      set statusbar visible of container window to false
+      set bounds of container window to {200, 120, 200 + winW, 120 + winH}
+      set viewOptions to icon view options of container window
+      set arrangement of viewOptions to not arranged
+      set icon size of viewOptions to iconSize
+      set text size of viewOptions to 13
+      set background picture of viewOptions to file ".background:background.tiff"
+      set position of item "拾影.app" of container window to {appX, iconY}
+      set position of item "应用程序" of container window to {appsX, iconY}
+      update without registering applications
+      delay 1
+      close
+    end tell
+  end tell
+end run
+APPLESCRIPT
+  sync
+  [[ -f "$volume/.DS_Store" ]] || { hdiutil detach -quiet "$volume"; fail '访达没有写入窗口布局（.DS_Store）'; }
+  hdiutil detach -quiet "$volume"
+  hdiutil convert -quiet "$writable" -format UDZO -o "$image"
+  rm -rf "$stage" "$writable"
   (cd "$project_dir/build" && shasum -a 256 "$(basename "$image")" > "$(basename "$image").sha256")
   # LGPL: the FFmpeg source goes into the same Release as the binary.
   ffmpeg_source="$(ls "$vendor"/cache/ffmpeg-*.tar.xz | head -1)"
