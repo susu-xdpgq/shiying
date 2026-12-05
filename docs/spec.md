@@ -17,7 +17,7 @@
 登录实测补充：播放清单的 quality 字段仅表示初始选中画质，不能用作可下载画质的上限。应从当前清单实际提供、CID 匹配的 DASH 条目中选择所需画质，再验证输出分辨率。
 
 ## 技术路线与风险检查
-Node.js 22 + 项目本地 playwright-core + ffmpeg-static；使用本机 Chrome 的独立浏览器目录，正常加载视频页面、观察媒体请求，不导出用户日常浏览器 Cookie。不依赖 Codex 浏览器工具运行程序。
+Node.js 22 + 项目本地 playwright-core + ffmpeg（阶段六起改为自行编译的 LGPL 版，原为 ffmpeg-static）；使用本机 Chrome 的独立浏览器目录，正常加载视频页面、观察媒体请求，不导出用户日常浏览器 Cookie。不依赖 Codex 浏览器工具运行程序。
 以已观察到的媒体 URL 下载；可能是独立音视频，也可能是合并流。下载后实际检查流，不因文件扩展名或 HTTP 200 就宣布成功。最终全量解码检查，发现无音轨则报错。
 最大风险：反爬/登录/验证码、浏览器环境差异、网站自动跳到推荐内容、音视频分离、签名过期、断流。验证必须绑定视频 ID 与页面标题，并在推荐跳转时失败，不下载推荐视频冒充目标。
 浏览器验证需要用户时给出提示，不自动通过验证码。媒体请求地址、Cookie、签名不进入日志/提交。临时媒体留在 scratch，用户确认前不删除。依赖只安装本项目，不修改系统代理或全局依赖。
@@ -35,7 +35,7 @@ Node.js 22 + 项目本地 playwright-core + ffmpeg-static；使用本机 Chrome 
 
 ## 阶段三技术路线与验收
 使用本机 Swift/SwiftUI/AppKit 构建本地 .app，无新增全局依赖。原生窗口通过 Process 启动 Node worker，标准输入传 JSON 请求，标准输出传逐行 JSON 事件；所有 URL 和目录均作为数据传递，不经 shell 插值。延用项目浏览器登录目录。
-首版本机应用通过配置引用当前项目及本机 Node，项目目录必须保留；不冒充可分发安装包，不改系统配置、不公开发布。图形应用构建放 build/，源码放 app/macos/，Node worker 放 app/src/。回退可继续使用原 CLI，已有输出不覆盖、不删除。
+首版本机应用通过配置引用当前项目及本机 Node，项目目录必须保留（阶段六起改为自带运行环境的安装包）；不冒充可分发安装包，不改系统配置、不公开发布。图形应用构建放 build/，源码放 app/macos/，Node worker 放 app/src/。回退可继续使用原 CLI，已有输出不覆盖、不删除。
 验证：编译 .app、worker 输入错误/取消/事件协议自动测试、现有核心测试；检查真实窗口的输入、画质、目录、下载、取消及重试交互，用登录后 B站样例验证图形界面端到端成功、1080P 和音轨。验收新产生的测试文件保存在 scratch/gui-validation/，不混入用户下载目录，也不自动删除。
 
 ## 阶段四：改名「拾影」、视觉重做与公开发布（2026-11-30，用户已确认方向）
@@ -43,7 +43,7 @@ Node.js 22 + 项目本地 playwright-core + ffmpeg-static；使用本机 Chrome 
 视觉：去掉深绿侧边栏，改为单栏居中的小窗口；墨绿主色 + 米白底，跟随系统浅色/深色；一个主按钮；任务区按空闲/进行中/出错/完成切换，进行中显示「解析 · 下载 · 校验」三步。图标同步重做。
 不做：不改下载核心与 worker 协议，不加队列、持久历史或新依赖；本地项目目录不改名。
 公开：用户确认界面效果后，才以 MIT 许可公开到 GitHub 仓库 shiying；公开版从清理后的单个首提交开始，本地原历史保留为 archive/pre-public 分支，不删除。推送前再次征得用户同意。
-安装（2026-12-01 用户要求）：build.sh 加可选参数 --install，构建后把应用复制到 /Applications/拾影.app（先移除旧副本再复制），默认不加参数时行为不变；README 写明这一步及「项目目录要保留」。不做自包含 .dmg 分发。
+安装（2026-12-01 用户要求）：build.sh 加可选参数 --install，构建后把应用复制到 /Applications/拾影.app（先移除旧副本再复制），默认不加参数时行为不变；README 写明这一步及「项目目录要保留」。（阶段六起应用自带运行环境，不再依赖项目目录。）
 验收：npm test / check / test:media 通过；build.sh 构建出 build/拾影.app；浅色、深色截图检查各状态；B站样例经新界面真实下载成功（产物放 scratch/gui-validation/）。
 
 ## 阶段五：MCP 服务（2026-12-01，用户已确认方案）
@@ -51,5 +51,15 @@ Node.js 22 + 项目本地 playwright-core + ffmpeg-static；使用本机 Chrome 
 入口：app/src/mcp.mjs，stdio 传输，由 agent 在本机启动；服务名 shiying，仅一个工具 download_video。参数 input（必填，分享文字或链接）、quality（auto|1080，默认 auto）、output_dir（可选，绝对路径，默认项目 downloads/）。返回一句可读摘要和结构化结果（路径、标题、平台、分辨率、时长、大小、校验结果）。
 行为：校验复用 worker.mjs 的 validateRequest；等待上限 600 秒；onProgress 转为 MCP 进度通知；客户端取消即中止下载；同一服务内一次只运行一个任务，并发请求直接报错；需要登录时提示用户在弹出的 Chrome 窗口操作。标准输出只承载协议消息。
 依赖：新增 @modelcontextprotocol/sdk 与 zod，锁定版本，仅装在 app/node_modules。
-不做：不改下载核心、Mac 界面、worker 协议；不做网络端 MCP、批量队列、额外工具或自包含安装包。
+不做：不改下载核心、Mac 界面、worker 协议；不做网络端 MCP、批量队列、额外工具；自包含安装包见阶段六。
 验收：npm test（含新增 MCP 测试，不联网、不启动浏览器）/ check / test:media 通过；经 MCP 客户端真实下载 B站样例到 scratch/gui-validation/，收到进度且结果通过完整解码；在 Claude Code 中注册后可用一句话完成下载；Mac 应用行为不变。推送前再次征得用户同意。
+
+## 阶段六：免费安装包（2026-12-05，用户已确认方案）
+给谁：没有开发环境的普通 Mac 用户，以及想接 MCP 但不想克隆代码的人。做成标准：从 dmg 拖进「应用程序」并按提示放行一次后，无需 Node/npm/项目目录即可下载抖音和登录后的 B站 1080P；安装版可按 README 接入 MCP；dmg ≤ 100 MB；包内每个组件可再分发并附许可证。
+范围：仅 Apple 芯片（arm64）、macOS 13+、需本机已装 Google Chrome。不签名公证（ad-hoc 签名），首次打开需在「系统设置 → 隐私与安全性」点「仍要打开」。不支持 Intel、不自动更新、不打包 Chrome。
+应用包：Contents/MacOS/ 放 Shiying、node、ffmpeg；Resources/runtime/ 放 package.json、src/、node_modules/、vendor/ffmpeg（链接到 MacOS/ffmpeg）；Resources/licenses/ 放 Node、FFmpeg（LGPL 与源码地址）及 npm 依赖许可证。开发构建与发布构建同一结构，不再使用 configuration.json。
+运行环境：Node 取 nodejs.org 官方 darwin-arm64 发布包并校验 SHA-256；ffmpeg 由 ffmpeg.org 官方源码编译 LGPL 版（关闭自动探测，只用内置编解码器，仅依赖系统库），替换不可再分发的 ffmpeg-static。app/macos/prepare-runtime.sh 负责下载、校验、编译，产物放 app/vendor/，已存在则跳过。
+数据位置（应用、命令行、MCP 共用）：登录状态 ~/Library/Application Support/Shiying/browser-profile/（0700）；中间文件与失败产物 ~/Library/Caches/Shiying/runs/，保留不自动删；默认下载 ~/Downloads/拾影/。开发机原登录目录复制一份到新位置，原目录保留。
+AV1：LGPL 版无 AV1 软件解码，B站选流排除 AV1，同画质按 H.264、HEVC 优先；某画质只有 AV1 时视为该画质不可用（自动画质会退到下一档，指定 1080P 则明确失败）。
+发布：本地验收通过后，dmg、SHA-256 与发布说明经用户过目同意，才推送并创建 GitHub Release v0.5.0；按 LGPL，同一 Release 附上 ffmpeg 官方源码包，应用内 licenses/ 附编译参数、编译脚本和 IJG 署名。打包前检查 node_modules 与锁文件一致，不带入多余依赖。
+验收：npm test / check / test:media 通过；prepare-runtime.sh 产出的 ffmpeg 经 -L 确认 LGPL、无 nonfree，otool -L 仅系统库；dmg 通过 hdiutil verify，应用通过 codesign --verify --deep --strict，包内无 /Users/ 绝对路径，三个程序均为 arm64；带隔离标记的 dmg 拖装放行后，在项目目录不可用时完成抖音与 B站 1080P 真实下载；安装版 MCP 与源码版 CLI 共用登录；覆盖安装后登录仍在。

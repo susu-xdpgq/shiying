@@ -1,9 +1,13 @@
 import SwiftUI
 import AppKit
 
-struct Configuration: Decodable {
-    let projectRoot: String
-    let nodePath: String
+// Runtime shipped inside the app bundle (see docs/conventions.md).
+enum Runtime {
+    static let node = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/node").path
+    static let root = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/runtime").path
+    static let worker = root + "/src/worker.mjs"
+    // Must match defaultOutputDir in app/src/core.mjs.
+    static let defaultOutputDirectory = NSHomeDirectory() + "/Downloads/拾影"
 }
 struct DownloadResult: Decodable, Identifiable {
     var id: String { output }
@@ -35,7 +39,7 @@ struct WorkerEvent: Decodable {
 @MainActor final class DownloadModel: ObservableObject {
     @Published var input = ""
     @Published var quality = "auto"
-    @Published var outputDirectory = ""
+    @Published var outputDirectory = Runtime.defaultOutputDirectory
     @Published var isRunning = false
     @Published var phase = "idle"
     @Published var message = "支持抖音分享文字和 B站 BV 视频链接"
@@ -50,16 +54,6 @@ struct WorkerEvent: Decodable {
     private var process: Process?
     private var cancelled = false
     private var lastRequest: (String, String, String)?
-    private var configuration: Configuration?
-
-    init() {
-        do {
-            guard let url = Bundle.main.url(forResource: "configuration", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
-            let config = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: url))
-            configuration = config
-            outputDirectory = config.projectRoot + "/downloads"
-        } catch { phase = "error"; message = "应用配置缺失，请在项目中重新构建应用。" }
-    }
     var platform: String { Self.detectPlatform(input) }
     nonisolated static func detectPlatform(_ text: String) -> String {
         if text.contains("bilibili.com/video/BV") { return "B站" }
@@ -110,16 +104,15 @@ struct WorkerEvent: Decodable {
         launch()
     }
     private func launch() {
-        guard let config = configuration else { return }
-        guard FileManager.default.isExecutableFile(atPath: config.nodePath),
-              FileManager.default.fileExists(atPath: config.projectRoot + "/app/src/worker.mjs") else {
-            phase = "error"; message = "没有找到运行环境。请保留原项目目录，或重新构建应用。"; return
+        guard FileManager.default.isExecutableFile(atPath: Runtime.node),
+              FileManager.default.fileExists(atPath: Runtime.worker) else {
+            phase = "error"; message = "应用不完整，缺少下载组件。请重新下载安装拾影。"; return
         }
         let task = Process()
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
-        task.executableURL = URL(fileURLWithPath: config.nodePath)
-        task.arguments = [config.projectRoot + "/app/src/worker.mjs"]
-        task.currentDirectoryURL = URL(fileURLWithPath: config.projectRoot + "/app")
+        task.executableURL = URL(fileURLWithPath: Runtime.node)
+        task.arguments = [Runtime.worker]
+        task.currentDirectoryURL = URL(fileURLWithPath: Runtime.root)
         task.standardInput = stdin; task.standardOutput = stdout; task.standardError = stderr
         phase = "browser"; message = "正在准备下载…"; title = "正在识别视频"
         result = nil; bytes = 0; totalBytes = 0; trackIndex = 0; trackCount = 0; cancelled = false

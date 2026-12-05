@@ -100,3 +100,21 @@ test('文件名不含目录穿越或控制字符，解析器不会把损坏文�
     duration: 155.5, video: true, audio: true, width: 576, height: 1024,
   });
 });
+
+test('登录状态、中间文件和默认下载位置都在用户目录，不在项目里', async () => {
+  const os = await import('node:os');
+  const { dataDir, cacheDir, defaultOutputDir } = await import('../src/core.mjs');
+  const home = os.homedir();
+  assert.equal(dataDir, `${home}/Library/Application Support/Shiying`);
+  assert.equal(cacheDir, `${home}/Library/Caches/Shiying`);
+  assert.equal(defaultOutputDir, `${home}/Downloads/拾影`);
+  const projectDir = new URL('../..', import.meta.url).pathname;
+  for (const dir of [dataDir, cacheDir, defaultOutputDir]) assert.ok(!dir.startsWith(projectDir), dir);
+});
+
+test('Mac 界面的默认保存目录与下载核心一致', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const swift = await readFile(new URL('../macos/Shiying.swift', import.meta.url), 'utf8');
+  assert.match(swift, /defaultOutputDirectory = NSHomeDirectory\(\) \+ "\/Downloads\/拾影"/,
+    '改了 core.mjs 的 defaultOutputDir 时，要同步改 Shiying.swift 的 Runtime.defaultOutputDirectory');
+});

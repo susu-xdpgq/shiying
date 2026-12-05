@@ -7,3 +7,5 @@
 依赖：playwright-core 负责正常浏览器启动/导航/媒体请求观察；ffmpeg-static 提供项目内可执行文件，不借用 Downie。替代方案：只用接口（当前样例失败）；Swift WKWebView（需要更多原生打包工作，后续可评估）。Chrome 已存在，不新增浏览器全局安装。
 
 原型先证明端到端能力。禁止将此前手工下载文件或录制的固定 CDN URL当作运行时数据源。网站会变，需在报告中区分一次样例成功与长期稳定。
+
+更新（2026-12-06）：ffmpeg-static 下载的二进制含 nonfree 组件、不可再分发，为制作安装包改为从 ffmpeg.org 源码编译 LGPL 版（app/macos/prepare-runtime.sh），见 spec.md 阶段六。

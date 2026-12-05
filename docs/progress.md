@@ -1,5 +1,20 @@
 # 进度
 
+## 2026-12-06 — 免费安装包（0.5.0）
+
+用户问「这个没安装包吗」，选了免费版（不签名公证）。按已确认方案，把应用做成自带运行环境的 dmg。
+
+- 运行环境：新增 app/macos/prepare-runtime.sh。它下载 Node.js 22.23.5 官方 darwin-arm64 发布包，SHA-256 与 nodejs.org 公布值一致；下载 FFmpeg 9.0.3 官方源码，SHA-256 已固定在脚本里，并编译 LGPL 版（关闭自动探测，只依赖系统库，约 45 秒）。ffmpeg -L 显示 LGPL，buildconf 不含 nonfree 或 GPL。
+- 原因：原来的 ffmpeg-static 二进制含 nonfree 组件，ffmpeg -L 自己声明不可合法再分发，所以移除了 ffmpeg-static 依赖，media.mjs 改为调用 app/vendor/ffmpeg。
+- 发现：FFmpeg 9 在 -n 拒绝覆盖已有输出时退出码为 0，原来靠非零退出码判断的「不覆盖」会失效。mergeAndVerify 改为合并前自行检查输出是否存在，媒体测试覆盖这一点。测试素材的编码器从 libx264 改为内置的 mpeg4。
+- 应用包：MacOS/ 放 Shiying、node、ffmpeg；Resources/runtime/ 放 src、node_modules 和指向 ffmpeg 的链接；Resources/licenses/ 放许可证。逐层做 ad-hoc 签名，codesign --verify --deep --strict 通过；不再使用 configuration.json。build.sh 新增 --dmg，并检查 Info.plist 和 package.json 版本一致（统一为 0.5.0）。
+- 数据位置：登录状态改到 ~/Library/Application Support/Shiying/browser-profile，中间文件改到 ~/Library/Caches/Shiying/runs，默认下载改到 ~/Downloads/拾影；应用、命令行、MCP 共用。新增测试检查这些路径，并检查 Swift 的默认目录与 core 一致。开发机原登录目录已复制一份（356 MB）到新位置，原目录保留。
+- 产物：Shiying-0.5.0-macOS-arm64.dmg，69.5 MB（72,884,615 字节），hdiutil verify 通过；三个程序都是 arm64；包内没有 /Users/ 路径。给 dmg 加上隔离标记后安装，spctl 判定为 rejected，符合未签名应用需要用户手动放行的预期。
+- 测试：check、test:media 通过（npm test 见下）。
+- Codex 审查后补充：B站选流排除 AV1（内置 ffmpeg 解不了），同画质按 H.264、HEVC 优先，新增测试；Release 附 ffmpeg 源码包，licenses 里附编译脚本和 IJG 署名；build.sh 打包前用 npm ls 检查 node_modules 与锁文件一致。npm test 共 31 项。
+- README 改为先讲下载安装（要求、拖拽、首次放行），源码构建放到后面，MCP 给出安装版的应用内路径写法。
+
+
 ## 2026-12-01 — MCP 服务（0.4.0）
 
 用户希望拾影能配合 AI 使用，在 agent 里一句话下载。按已确认方案新增 app/src/mcp.mjs（stdio），只提供 download_video 一个工具，复用 core.mjs 的 download() 和 worker.mjs 的 validateRequest；Mac 应用、命令行和下载核心未改。

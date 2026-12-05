@@ -108,3 +108,16 @@ test('仅使用清单内备用地址，优先常规 CDN；单文件可用，多�
   combined.data.durl.push({ url: url('segment2') });
   assert.throws(() => selectBilibiliMedia(state, combined, target), /分段/);
 });
+
+test('不选内置 ffmpeg 解不了的 AV1；同画质优先 H.264，其次 HEVC', () => {
+  const hd = clone(play);
+  hd.data.dash.video.push({ id: 80, codecs: 'av01.0.08M.08', baseUrl: url('av1'), width: 1920, height: 1080 },
+    { id: 80, codecs: 'hev1.1.6.L120.90', baseUrl: url('hevc'), width: 1920, height: 1080 });
+  assert.deepEqual(selectBilibiliMedia(state, hd, target, '1080').observed[0].urls, [url('hevc')]);
+  hd.data.dash.video.push({ id: 80, codecs: 'avc1.640032', baseUrl: url('avc'), width: 1920, height: 1080 });
+  assert.deepEqual(selectBilibiliMedia(state, hd, target, '1080').observed[0].urls, [url('avc')]);
+  const av1Only = clone(play);
+  av1Only.data.dash.video.push({ id: 80, codecs: 'av01.0.08M.08', baseUrl: url('av1'), width: 1920, height: 1080 });
+  assert.equal(selectBilibiliMedia(state, av1Only, target, '1080'), null);
+  assert.equal(selectBilibiliMedia(state, av1Only, target).evidence.quality, 32);
+});

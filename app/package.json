@@ -1,6 +1,6 @@
 {
   "name": "shiying",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "拾影：下载抖音和 B站视频（需登录）",
@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node src/cli.mjs",
+    "setup": "bash macos/prepare-runtime.sh",
     "mcp": "node src/mcp.mjs",
     "test": "node --test tests/unit.test.mjs tests/bilibili.test.mjs tests/worker.test.mjs tests/mcp.test.mjs",
     "check": "node --check src/cli.mjs && node --check src/core.mjs && node --check src/page.mjs && node --check src/media.mjs && node --check src/links.mjs && node --check src/bilibili.mjs && node --check src/worker.mjs && node --check src/mcp.mjs",
@@ -18,7 +19,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "ffmpeg-static": "5.3.0",
     "playwright-core": "1.64.1",
     "zod": "4.6.7"
   }

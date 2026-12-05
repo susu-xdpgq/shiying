@@ -1,6 +1,8 @@
 # 交接文档
 
-更新：2026-12-01。
+更新：2026-12-06。
+
+12-06 最新：0.5.0 免费安装包。应用自带 Node 和 LGPL ffmpeg（app/macos/prepare-runtime.sh 准备，产物在 app/vendor/），build.sh --dmg 出 build/Shiying-0.5.0-macOS-arm64.dmg。数据改存 ~/Library/Application Support/Shiying、~/Library/Caches/Shiying，默认下载到 ~/Downloads/拾影。项目里的 scratch/browser-profile、downloads/ 已不再写入。详见 spec.md 阶段六、progress.md。
 
 12-01 晚：新增 MCP 服务 app/src/mcp.mjs（0.4.0），AI agent 可调用 download_video 下载；npm test 共 28 项。详见 spec.md 阶段五、progress.md。
 
@@ -34,13 +36,14 @@
 - app/src/worker.mjs：原生 UI 的 JSON IPC 入口。
 - app/src/mcp.mjs：给 AI agent 用的 MCP 服务（stdio），工具 download_video。
 - app/macos/Shiying.swift：原生窗口、任务状态和子进程生命周期。
-- app/macos/build.sh：构建本机 .app（需要 Xcode 工具）；build/ 不提交。
-- downloads/：已验证的 MP4 及 JSON 摘要；不提交。
-- scratch/：浏览器状态、运行中间产物和测试素材；不提交、不自动删除。
+- app/macos/prepare-runtime.sh：下载校验 Node、编译 LGPL ffmpeg 到 app/vendor/（不提交）。
+- app/macos/build.sh：构建自带运行环境的 .app，--install 装进「应用程序」，--dmg 出安装包；build/ 不提交。
+- ~/Downloads/拾影/：默认下载位置；~/Library/Application Support/Shiying/：登录状态；~/Library/Caches/Shiying/runs/：中间产物，不自动删除。
+- scratch/：测试素材和验收文件；不提交、不自动删除。
 
 ## 后续工作与已知边界
 
-后续可增加真实样例覆盖、队列、持久历史及自包含安装包。当前图形界面单任务，目录与已完成记录仅在会话内保留。新范围先更新 spec 和目录约定。B站 --quality 1080 会等待用户在专用浏览器登录并选择 1080P；默认 auto 不等待高清登录，按页面已提供清单选择。
+后续可增加真实样例覆盖、队列、持久历史；安装包已在 0.5.0 提供（未签名，仅 Apple 芯片），签名公证版待定。当前图形界面单任务，目录与已完成记录仅在会话内保留。新范围先更新 spec 和目录约定。B站 --quality 1080 会等待用户在专用浏览器登录并选择 1080P；默认 auto 不等待高清登录，按页面已提供清单选择。
 抖音媒体组取页面最早观察到的组，并核对页面 ID、标题、视频时长及音视频组；需要更多视频验证推荐预加载等情况。
 用户需在专用浏览器正常完成登录或网站验证。程序不自动处理验证码，不使用 Downie，不读取日常浏览器 Cookie。
 同一浏览器配置一次只能运行一个任务。解析超时可通过 --timeout 调整到 10–600 秒。B站只选清单已提供的资源，t 参数忽略、p 参数保留；不支持 b23 短链和多片段 durl。

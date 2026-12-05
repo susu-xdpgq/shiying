@@ -1,5 +1,9 @@
 import { spawn } from 'node:child_process';
-import ffmpegPath from 'ffmpeg-static';
+import { access } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+// Built by app/macos/prepare-runtime.sh (LGPL); in the app bundle it links to Contents/MacOS/ffmpeg.
+export const ffmpegPath = fileURLToPath(new URL('../vendor/ffmpeg', import.meta.url));
 
 export function runFfmpeg(args, { signal, timeout = 180000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -29,6 +33,8 @@ export async function probe(path, options = {}) {
 }
 
 export async function mergeAndVerify(video, audio, output, { signal } = {}) {
+  // ffmpeg 9 exits 0 when -n refuses an existing output, so check it ourselves.
+  if (await access(output).then(() => true, () => false)) throw new Error('音视频合并失败：输出文件已存在，未覆盖已有文件。');
   const args = ['-n', '-i', video];
   if (audio !== video) args.push('-i', audio);
   args.push('-map', '0:v:0', '-map', audio === video ? '0:a:0' : '1:a:0', '-c', 'copy', '-movflags', '+faststart', output);

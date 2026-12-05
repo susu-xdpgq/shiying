@@ -11,6 +11,11 @@ if [[ ! -d node_modules ]]; then
   read -k 1 '?按任意键关闭…'
   exit 1
 fi
+if [[ ! -x vendor/ffmpeg ]]; then
+  print '缺少 ffmpeg，请先在项目根目录运行 bash app/macos/prepare-runtime.sh。'
+  read -k 1 '?按任意键关闭…'
+  exit 1
+fi
 download_status=0
 node src/cli.mjs || download_status=$?
 read -k 1 '?按任意键关闭…'

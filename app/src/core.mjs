@@ -3,7 +3,7 @@ import { mkdir, open, writeFile, stat, copyFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseInput, videoId, isMediaUrl, mediaGroup, safeFilename, chooseTracks, completeMediaGroup, playbackTracks } from './links.mjs';
 import { probe, mergeAndVerify } from './media.mjs';
@@ -11,7 +11,11 @@ import { resolveBilibili, isBilibiliMediaUrl } from './bilibili.mjs';
 import { boundedPageRead, openVideoPage, proxyErrorMessage } from './page.mjs';
 export { boundedPageRead } from './page.mjs';
 
-export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+// Shared by the Mac app, CLI and MCP server so they reuse one login.
+export const dataDir = path.join(os.homedir(), 'Library', 'Application Support', 'Shiying');
+export const cacheDir = path.join(os.homedir(), 'Library', 'Caches', 'Shiying');
+// Must match the default folder in app/macos/Shiying.swift.
+export const defaultOutputDir = path.join(os.homedir(), 'Downloads', '拾影');
 
 export function isStalledDouyinPlayer(evidence, currentId, targetId, hasMedia) {
   return Boolean(currentId && currentId === targetId && evidence?.loading && !hasMedia &&
@@ -58,14 +62,14 @@ async function downloadTrack(url, destination, { signal, onProgress, referer, us
   return received;
 }
 
-export async function download(input, { outputDir = path.join(projectRoot, 'downloads'), timeoutMs = 120000,
+export async function download(input, { outputDir = defaultOutputDir, timeoutMs = 120000,
   signal = new AbortController().signal, onProgress = () => {}, headless = false, quality = 'auto' } = {}) {
   const target = parseInput(input);
   if (!['auto', '1080'].includes(quality)) throw new Error('清晰度仅支持 auto 或 1080。');
   if (quality !== 'auto' && target.platform !== 'bilibili') throw new Error('指定 1080P 当前仅用于 B站。');
   const jobId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
-  const runDir = path.join(projectRoot, 'scratch', 'runs', jobId);
-  const profileDir = path.join(projectRoot, 'scratch', 'browser-profile');
+  const runDir = path.join(cacheDir, 'runs', jobId);
+  const profileDir = path.join(dataDir, 'browser-profile');
   await mkdir(runDir, { recursive: true, mode: 0o700 });
   await mkdir(profileDir, { recursive: true, mode: 0o700 });
   await mkdir(outputDir, { recursive: true });

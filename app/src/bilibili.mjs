@@ -46,9 +46,11 @@ export function selectBilibiliMedia(state, play, target, quality = 'auto') {
   if (payload.dash) {
     // quality is the initially selected representation, not a ceiling. After
     // login the same page may expose 1080P tracks while quality still says 720P.
-    const videos = (payload.dash.video ?? []).filter(v =>
+    // The bundled LGPL ffmpeg has no software AV1 decoder, so AV1 tracks would fail the full-decode check.
+    const codecRank = v => v.codecs?.startsWith('avc1') ? 0 : 1;
+    const videos = (payload.dash.video ?? []).filter(v => !v.codecs?.startsWith('av01') &&
       (quality !== '1080' || Number(v.id) === 80) && mediaUrls(v, part.cid).length)
-      .sort((a, b) => Number(b.id) - Number(a.id) || Number(!a.codecs?.startsWith('avc1')) - Number(!b.codecs?.startsWith('avc1')));
+      .sort((a, b) => Number(b.id) - Number(a.id) || codecRank(a) - codecRank(b));
     const audio = (payload.dash.audio ?? []).filter(a => a.codecs?.startsWith('mp4a') && mediaUrls(a, part.cid).length)
       .sort((a, b) => Number(b.bandwidth ?? 0) - Number(a.bandwidth ?? 0))[0];
     if (!videos.length) return null;
