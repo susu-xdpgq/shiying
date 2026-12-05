@@ -19,7 +19,7 @@
 需要：**Apple 芯片（M 系列）的 Mac**、macOS 13 或更高、已安装 [Google Chrome](https://www.google.com/chrome/)。不需要装 Node 或其它工具。
 
 1. 到 [Releases](https://github.com/susu-xdpgq/shiying/releases/latest) 下载 `Shiying-<版本>-macOS-arm64.dmg`。
-2. 打开 dmg，把「拾影」拖到旁边的「应用程序」文件夹。
+2. 打开 dmg，照窗口里的箭头把「拾影」拖到右边的「应用程序」文件夹，之后从「应用程序」里打开（不要在 dmg 窗口里直接双击）。
 3. 第一次打开时，macOS 会提示无法验证开发者（拾影是免费开源软件，没有付费购买苹果的开发者认证）。这时：
    - 点「完成」关掉提示；
    - 打开「系统设置 → 隐私与安全性」，往下翻到「已阻止打开"拾影"」，点「仍要打开」，再输入电脑密码确认。
