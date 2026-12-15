@@ -1,6 +1,8 @@
 # 交接文档
 
-更新：2026-12-06。
+更新：2026-12-15。
+
+12-15 最新：阶段七，下载成功后自动删除本次任务的中间文件目录（失败、取消的保留），媒体下载从整体 90 秒上限改为连续 30 秒没收到数据才超时；npm test 共 38 项，B站 1080P 真实下载通过且本次中间文件已删除；抖音没有真实测试（页面要求扫码登录）；安装版需重新构建才生效。详见 spec.md 阶段七、progress.md。
 
 12-06 最新：0.5.0 免费安装包。应用自带 Node 和 LGPL ffmpeg（app/macos/prepare-runtime.sh 准备，产物在 app/vendor/），build.sh --dmg 出 build/Shiying-0.5.0-macOS-arm64.dmg。数据改存 ~/Library/Application Support/Shiying、~/Library/Caches/Shiying，默认下载到 ~/Downloads/拾影。项目里的 scratch/browser-profile、downloads/ 已不再写入。详见 spec.md 阶段六、progress.md。
 
@@ -38,7 +40,7 @@
 - app/macos/Shiying.swift：原生窗口、任务状态和子进程生命周期。
 - app/macos/prepare-runtime.sh：下载校验 Node、编译 LGPL ffmpeg 到 app/vendor/（不提交）。
 - app/macos/build.sh：构建自带运行环境的 .app，--install 装进「应用程序」，--dmg 出安装包；build/ 不提交。
-- ~/Downloads/拾影/：默认下载位置；~/Library/Application Support/Shiying/：登录状态；~/Library/Caches/Shiying/runs/：中间产物，不自动删除。
+- ~/Downloads/拾影/：默认下载位置；~/Library/Application Support/Shiying/：登录状态；~/Library/Caches/Shiying/runs/：中间产物，成功的任务自动删除本次目录，失败和取消的保留。
 - scratch/：测试素材和验收文件；不提交、不自动删除。
 
 ## 后续工作与已知边界

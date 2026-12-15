@@ -118,3 +118,136 @@ test('Mac 界面的默认保存目录与下载核心一致', async () => {
   assert.match(swift, /defaultOutputDirectory = NSHomeDirectory\(\) \+ "\/Downloads\/拾影"/,
     '改了 core.mjs 的 defaultOutputDir 时，要同步改 Shiying.swift 的 Runtime.defaultOutputDirectory');
 });
+
+// Local media server for the idle-timeout tests: /slow keeps sending, /stall stops midway, /silent never answers.
+async function withMediaServer(fn) {
+  const http = await import('node:http');
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const server = http.createServer((request, response) => {
+    if (request.url === '/slow') {
+      response.writeHead(200, { 'content-length': '6' });
+      let sent = 0;
+      const timer = setInterval(() => { response.write('x'); if (++sent === 6) { clearInterval(timer); response.end(); } }, 100);
+    } else if (request.url === '/stall') {
+      response.writeHead(200, { 'content-length': '10' });
+      response.write('xx');
+    } else if (request.url === '/busy') {
+      response.writeHead(503);
+      response.write('busy');
+      response.on('close', () => server.emit('dropped'));
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'shiying-idle-'));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const options = { signal: new AbortController().signal, onProgress: () => {}, referer: base, userAgent: 'test',
+    validateUrl: () => true, idleTimeoutMs: 300 };
+  try { await fn({ base, file: name => path.join(dir, `${name}.mp4`), options, server }); } finally {
+    server.closeAllConnections();
+    server.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test('媒体下载总时长超过空闲时限，只要数据一直在到达就能下完', async () => {
+  const { downloadTrack } = await import('../src/core.mjs');
+  await withMediaServer(async ({ base, file, options }) => {
+    // 6 bytes, 100 ms apart: about 600 ms in total, twice the 300 ms idle limit.
+    assert.equal(await downloadTrack(`${base}/slow`, file('slow'), options), 6);
+  });
+});
+
+test('媒体收到一部分后停住、或服务器一直不响应，空闲时限一到就明确报错', async () => {
+  const { downloadTrack } = await import('../src/core.mjs');
+  await withMediaServer(async ({ base, file, options }) => {
+    for (const name of ['stall', 'silent']) {
+      const started = Date.now();
+      await assert.rejects(downloadTrack(`${base}/${name}`, file(name), options), /没有收到数据/, name);
+      assert.ok(Date.now() - started < 2000, `${name} 应在空闲时限后很快结束`);
+    }
+  });
+});
+
+test('写硬盘的时间超过空闲时限，不会误报没有收到数据', async t => {
+  const { downloadTrack } = await import('../src/core.mjs');
+  const { open } = await import('node:fs/promises');
+  await withMediaServer(async ({ base, file, options }) => {
+    // The first write takes 400 ms, longer than the 300 ms idle limit, while data keeps arriving.
+    const probe = await open(file('probe'), 'wx');
+    const prototype = Object.getPrototypeOf(probe);
+    await probe.close();
+    const write = prototype.write;
+    let slow = true;
+    t.mock.method(prototype, 'write', async function (...args) {
+      if (slow) { slow = false; await new Promise(resolve => setTimeout(resolve, 400)); }
+      return write.apply(this, args);
+    });
+    assert.equal(await downloadTrack(`${base}/slow`, file('slow-disk'), options), 6);
+    assert.equal(slow, false);
+  });
+});
+
+test('服务器报错但不关连接时，主动断开，不让进程一直挂着', async () => {
+  const { downloadTrack } = await import('../src/core.mjs');
+  await withMediaServer(async ({ base, file, options, server }) => {
+    const dropped = new Promise((resolve, reject) => {
+      server.once('dropped', resolve);
+      setTimeout(() => reject(new Error('连接 2 秒后仍未断开')), 2000).unref();
+    });
+    await assert.rejects(downloadTrack(`${base}/busy`, file('busy'), options), /HTTP 503/);
+    await dropped;
+  });
+});
+
+test('用户取消媒体下载不会被报成超时', async () => {
+  const { downloadTrack } = await import('../src/core.mjs');
+  await withMediaServer(async ({ base, file, options }) => {
+    const controller = new AbortController();
+    const pending = downloadTrack(`${base}/silent`, file('cancel'), { ...options, signal: controller.signal, idleTimeoutMs: 5000 });
+    setTimeout(() => controller.abort(), 50);
+    await assert.rejects(pending, error => !/没有收到数据/.test(error.message));
+  });
+});
+
+// Temporary cache with two run folders, so the tests can see that only the delivered one goes away.
+async function withRunFolders(fn) {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'shiying-deliver-'));
+  const runDir = path.join(root, 'runs', 'this-run');
+  const otherRun = path.join(root, 'runs', 'other-run');
+  const outputDir = path.join(root, 'out');
+  for (const dir of [runDir, otherRun, outputDir]) await mkdir(dir, { recursive: true });
+  for (const name of ['track-0-0.mp4', 'track-1-0.mp4', 'verified.mp4']) await writeFile(path.join(runDir, name), name);
+  await writeFile(path.join(otherRun, 'track-0-0.mp4'), 'other');
+  try { await fn({ runDir, otherRun, verified: path.join(runDir, 'verified.mp4'), output: path.join(outputDir, 'video.mp4') }); } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test('交付成片和摘要后，只删除本次任务的中间文件目录', async () => {
+  const { readFile, access, readdir } = await import('node:fs/promises');
+  const { deliver } = await import('../src/core.mjs');
+  await withRunFolders(async ({ runDir, otherRun, verified, output }) => {
+    const result = await deliver(runDir, verified, output, bytes => ({ output, bytes }));
+    assert.equal(await readFile(output, 'utf8'), 'verified.mp4');
+    assert.deepEqual(JSON.parse(await readFile(output + '.json', 'utf8')), { output, bytes: 12 });
+    assert.equal(result.bytes, 12);
+    await assert.rejects(access(runDir), { code: 'ENOENT' });
+    assert.deepEqual(await readdir(otherRun), ['track-0-0.mp4']);
+  });
+});
+
+test('成片没能交付时保留本次中间文件，也不覆盖已有文件', async () => {
+  const { readFile, writeFile, readdir } = await import('node:fs/promises');
+  const { deliver } = await import('../src/core.mjs');
+  await withRunFolders(async ({ runDir, verified, output }) => {
+    await writeFile(output, 'existing');
+    await assert.rejects(deliver(runDir, verified, output, bytes => ({ bytes })), { code: 'EEXIST' });
+    assert.equal(await readFile(output, 'utf8'), 'existing');
+    assert.deepEqual((await readdir(runDir)).sort(), ['track-0-0.mp4', 'track-1-0.mp4', 'verified.mp4']);
+  });
+});

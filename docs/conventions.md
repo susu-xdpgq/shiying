@@ -19,7 +19,7 @@
 - docs/：规格、决策、验收与交接，不保存 Cookie 或签名 URL。
 - design/ui/：界面截图（README 配图），可提交；不放无关素材。
 - ~/Library/Application Support/Shiying/browser-profile/：独立 Chrome 配置和登录状态（应用、命令行、MCP 共用），不读取日常 Chrome 配置。
-- ~/Library/Caches/Shiying/runs/<时间戳-随机ID>/：中间媒体与失败产物，保留，不自动删除。
+- ~/Library/Caches/Shiying/runs/<时间戳-随机ID>/：每次任务的中间媒体与诊断。成功交付成片和 JSON 后由 core.mjs 删除本次目录；失败、取消的保留，不自动删除；不清理其他任务的目录。
 - scratch/tests/：生成测试素材，保留，不自动删除。
 - ~/Downloads/拾影/：默认下载位置（core.mjs 的 defaultOutputDir 与 Shiying.swift 的默认目录必须一致）；命名为标题-视频ID-任务ID.mp4，旁边是 JSON 摘要，不覆盖。项目里旧的 downloads/、scratch/browser-profile/、scratch/runs/ 已不再写入，保留不删。
 - 根目录「开始下载.command」：双击启动本地 CLI。

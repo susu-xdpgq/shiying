@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core';
-import { mkdir, open, writeFile, stat, copyFile } from 'node:fs/promises';
+import { mkdir, open, writeFile, stat, copyFile, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
@@ -23,43 +23,81 @@ export function isStalledDouyinPlayer(evidence, currentId, targetId, hasMedia) {
     !evidence.verification && !evidence.loginPrompt);
 }
 
-async function downloadTrack(url, destination, { signal, onProgress, referer, userAgent, validateUrl = isMediaUrl }) {
+// A media transfer stops only after this long without any bytes, so large files on slow links still finish.
+export const mediaIdleTimeoutMs = 30000;
+
+export async function downloadTrack(url, destination, { signal, onProgress, referer, userAgent, validateUrl = isMediaUrl, idleTimeoutMs = mediaIdleTimeoutMs }) {
   // Only signed media URLs observed in this browser run reach this function.
-  let response;
+  const idle = new AbortController();
+  let timer;
+  const keepAlive = () => { clearTimeout(timer); timer = setTimeout(() => idle.abort(), idleTimeoutMs); };
+  const stalled = () => new Error(`媒体连续 ${Math.round(idleTimeoutMs / 1000)} 秒没有收到数据，已停止，请重试以重新解析地址。`);
+  keepAlive();
   try {
-    response = await fetch(url, {
-      headers: { Referer: referer, 'User-Agent': userAgent },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
-    });
-  } catch { throw new Error('媒体连接失败或超时，请重试以重新解析地址。'); }
-  if (!response.ok) throw new Error(`媒体服务器返回 HTTP ${response.status}，请重新解析后重试。`);
-  if (!validateUrl(response.url)) throw new Error('媒体重定向到了不支持的域名，已停止。');
-  const length = Number(response.headers.get('content-length'));
-  const maxBytes = 1024 ** 3;
-  if (length > maxBytes) throw new Error('当前原型单条媒体限制为 1 GB。');
-  const file = await open(destination, 'wx', 0o600);
-  let received = 0;
-  let lastNotice = 0;
-  try {
-    for await (const chunk of response.body) {
-      signal.throwIfAborted();
-      received += chunk.length;
-      if (received > maxBytes) throw new Error('媒体大小超过原型的 1 GB 限制。');
-      let written = 0;
-      while (written < chunk.length) {
-        const result = await file.write(chunk, written, chunk.length - written);
-        if (!result.bytesWritten) throw new Error('文件写入失败：未能继续写入媒体数据。');
-        written += result.bytesWritten;
-      }
-      if (Date.now() - lastNotice > 1000) {
-        onProgress({ phase: 'download', message: `已接收 ${(received / 1e6).toFixed(1)} MB`, bytes: received, totalBytes: length || null });
-        lastNotice = Date.now();
-      }
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: { Referer: referer, 'User-Agent': userAgent },
+        signal: AbortSignal.any([signal, idle.signal]),
+      });
+    } catch {
+      if (idle.signal.aborted && !signal.aborted) throw stalled();
+      throw new Error('媒体连接失败，请重试以重新解析地址。');
     }
-  } finally { await file.close(); }
-  if (length && received !== length) throw new Error('媒体传输不完整，已停止，不生成成功结果。');
-  onProgress({ phase: 'download', message: `已接收 ${(received / 1e6).toFixed(1)} MB`, bytes: received, totalBytes: length || received });
-  return received;
+    // Only waiting for the network counts as idle, not opening or writing the file on a slow disk.
+    clearTimeout(timer);
+    if (!response.ok) throw new Error(`媒体服务器返回 HTTP ${response.status}，请重新解析后重试。`);
+    if (!validateUrl(response.url)) throw new Error('媒体重定向到了不支持的域名，已停止。');
+    const length = Number(response.headers.get('content-length'));
+    const maxBytes = 1024 ** 3;
+    if (length > maxBytes) throw new Error('当前原型单条媒体限制为 1 GB。');
+    const file = await open(destination, 'wx', 0o600);
+    let received = 0;
+    let lastNotice = 0;
+    try {
+      keepAlive();
+      for await (const chunk of response.body) {
+        clearTimeout(timer);
+        signal.throwIfAborted();
+        received += chunk.length;
+        if (received > maxBytes) throw new Error('媒体大小超过原型的 1 GB 限制。');
+        let written = 0;
+        while (written < chunk.length) {
+          const result = await file.write(chunk, written, chunk.length - written);
+          if (!result.bytesWritten) throw new Error('文件写入失败：未能继续写入媒体数据。');
+          written += result.bytesWritten;
+        }
+        if (Date.now() - lastNotice > 1000) {
+          onProgress({ phase: 'download', message: `已接收 ${(received / 1e6).toFixed(1)} MB`, bytes: received, totalBytes: length || null });
+          lastNotice = Date.now();
+        }
+        keepAlive();
+      }
+    } catch (error) {
+      if (idle.signal.aborted && !signal.aborted) throw stalled();
+      throw error;
+    } finally { await file.close(); }
+    if (length && received !== length) throw new Error('媒体传输不完整，已停止，不生成成功结果。');
+    onProgress({ phase: 'download', message: `已接收 ${(received / 1e6).toFixed(1)} MB`, bytes: received, totalBytes: length || received });
+    return received;
+  } finally {
+    clearTimeout(timer);
+    // Drops a response we stopped reading (HTTP error, wrong host, too large); left open, it keeps the process alive.
+    idle.abort();
+  }
+}
+
+// Copies the verified file out, writes its summary, then removes this run's folder.
+// Cancelling no longer applies from here on: the video is finished and is reported as such.
+// Anything failing before the summary is written leaves the folder for diagnosis; a failed
+// cleanup leaves it as before and must not turn a finished download into an error.
+export async function deliver(runDir, verifiedPath, output, describe) {
+  // COPYFILE_EXCL refuses an existing destination, including on another volume.
+  await copyFile(verifiedPath, output, constants.COPYFILE_EXCL);
+  const result = describe((await stat(output)).size);
+  await writeFile(output + '.json', JSON.stringify(result, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  await rm(runDir, { recursive: true, force: true }).catch(() => {});
+  return result;
 }
 
 export async function download(input, { outputDir = defaultOutputDir, timeoutMs = 120000,
@@ -255,14 +293,11 @@ export async function download(input, { outputDir = defaultOutputDir, timeoutMs 
     const finalName = `${safeFilename(evidence.title)}-${target.id}-${jobId.slice(-8)}.mp4`;
     const output = path.join(outputDir, finalName);
     signal.throwIfAborted();
-    // COPYFILE_EXCL refuses an existing destination, including on another volume.
-    await copyFile(temporaryOutput, output, constants.COPYFILE_EXCL);
-    const result = { platform: target.platform ?? 'douyin', page: target.page ?? 1,
+    const result = await deliver(runDir, temporaryOutput, output, bytes => ({ platform: target.platform ?? 'douyin', page: target.page ?? 1,
       ...(evidence.cid ? { cid: evidence.cid, quality: evidence.quality } : {}), videoId: target.id, title: evidence.title, sourcePage: target.url, output,
       duration: verified.duration, width: verified.width, height: verified.height,
-      hasAudio: verified.audio, bytes: (await stat(output)).size, fullDecodePassed: true,
-      completedAt: new Date().toISOString(), engine: 'chrome-observed-media+project-ffmpeg' };
-    await writeFile(output + '.json', JSON.stringify(result, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+      hasAudio: verified.audio, bytes, fullDecodePassed: true,
+      completedAt: new Date().toISOString(), engine: 'chrome-observed-media+project-ffmpeg' }));
     onProgress({ phase: 'complete', message: `下载完成：${output}`, result });
     return result;
   } catch (error) {
