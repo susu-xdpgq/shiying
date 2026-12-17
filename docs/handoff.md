@@ -1,8 +1,10 @@
 # 交接文档
 
-更新：2026-12-15。
+更新：2026-12-17。
 
-12-15 最新：阶段七，下载成功后自动删除本次任务的中间文件目录（失败、取消的保留），媒体下载从整体 90 秒上限改为连续 30 秒没收到数据才超时；npm test 共 38 项，B站 1080P 真实下载通过且本次中间文件已删除；抖音样例真实下载通过。0.5.2 已发布到 GitHub Releases；本机「应用程序」里是代码相同、版本号仍为 0.5.1 的一份。详见 spec.md 阶段七、progress.md。
+12-17 最新：阶段八，登录说法改成「不用先登录，网站要求时再登」，报错写清原因和下一步，下载逻辑不变。0.5.3 安装包和更新说明已备好（build/），等用户同意后推送并发布。已知：抖音取网页默认清晰度，同一条视频有时 1080P、有时 576P。详见 spec.md 阶段八、progress.md。
+
+12-15：阶段七，下载成功后自动删除本次任务的中间文件目录（失败、取消的保留），媒体下载从整体 90 秒上限改为连续 30 秒没收到数据才超时；npm test 共 38 项，B站 1080P 真实下载通过且本次中间文件已删除；抖音样例真实下载通过。0.5.2 已发布到 GitHub Releases；本机「应用程序」里是代码相同、版本号仍为 0.5.1 的一份。详见 spec.md 阶段七、progress.md。
 
 12-06 最新：0.5.0 免费安装包。应用自带 Node 和 LGPL ffmpeg（app/macos/prepare-runtime.sh 准备，产物在 app/vendor/），build.sh --dmg 出 build/Shiying-0.5.0-macOS-arm64.dmg。数据改存 ~/Library/Application Support/Shiying、~/Library/Caches/Shiying，默认下载到 ~/Downloads/拾影。项目里的 scratch/browser-profile、downloads/ 已不再写入。详见 spec.md 阶段六、progress.md。
 
