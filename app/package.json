@@ -3,7 +3,7 @@
   "version": "0.5.2",
   "private": true,
   "type": "module",
-  "description": "拾影：下载抖音和 B站视频（需登录）",
+  "description": "拾影：粘贴链接，把抖音、B站视频存成 MP4",
   "license": "MIT",
   "engines": {
     "node": ">=22"

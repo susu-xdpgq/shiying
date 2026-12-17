@@ -15,7 +15,7 @@ export function parseInput(text) {
       return { url: `${url.origin}${url.pathname}`, id: null };
     }
   }
-  throw new Error('请粘贴抖音分享文字或 B站 BV 视频链接。当前原型不支持直播和合集。');
+  throw new Error('没找到能下载的视频链接。请粘贴抖音分享文字，或带 BV 号的 B站视频网址。手机 B站分享的 b23.tv 短链，请先用浏览器打开，再复制地址栏里的网址。直播和合集暂不支持。');
 }
 
 export function videoId(url) {

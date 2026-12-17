@@ -341,7 +341,7 @@ struct ContentView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("拾影").font(.system(size: 28, weight: .semibold)).foregroundColor(Palette.ink)
-                Text("下载抖音和 B站视频，需要先登录账号。").font(.system(size: 13)).foregroundColor(Palette.secondary)
+                Text("粘贴链接，把抖音、B站视频存成 MP4。").font(.system(size: 13)).foregroundColor(Palette.secondary)
             }
             Spacer()
             Menu {
@@ -452,7 +452,7 @@ struct ContentView: View {
             Text("怎么用").font(.system(size: 12, weight: .semibold)).foregroundColor(Palette.secondary)
             HStack(alignment: .top, spacing: 12) {
                 step(1, "粘贴链接", "抖音分享文字或 B站 BV 链接")
-                step(2, "登录账号", "在自动打开的浏览器里登录，之后会记住")
+                step(2, "需要时登录", "网站要求时，在弹出的窗口里登录，之后会记住")
                 step(3, "保存视频", "画面和声音齐全的 MP4")
             }
         }

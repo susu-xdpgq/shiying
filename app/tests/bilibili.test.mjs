@@ -106,7 +106,7 @@ test('仅使用清单内备用地址，优先常规 CDN；单文件可用，多�
   const combined = { code: 0, data: { quality: 32, timelength: 213824, durl: [{ url: url('combined') }] } };
   assert.equal(selectBilibiliMedia(state, combined, target).observed.length, 1);
   combined.data.durl.push({ url: url('segment2') });
-  assert.throws(() => selectBilibiliMedia(state, combined, target), /分段/);
+  assert.throws(() => selectBilibiliMedia(state, combined, target), /播放格式暂不支持/);
 });
 
 test('不选内置 ffmpeg 解不了的 AV1；同画质优先 H.264，其次 HEVC', () => {

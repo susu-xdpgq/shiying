@@ -62,7 +62,7 @@ export function selectBilibiliMedia(state, play, target, quality = 'auto') {
   if (payload.durl?.length === 1 && mediaUrls(payload.durl[0], part.cid).length) {
     return { evidence: { ...evidence, quality: Number(payload.quality) }, observed: [{ urls: mediaUrls(payload.durl[0], part.cid), group }] };
   }
-  throw new Error('当前原型暂不支持此 B站分段播放格式。');
+  throw new Error('这个 B站视频的播放格式暂不支持，下载不了。');
 }
 
 export async function resolveBilibili(page, target, { signal, timeoutMs, onProgress, quality = 'auto' }) {

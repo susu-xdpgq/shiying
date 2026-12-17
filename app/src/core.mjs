@@ -50,7 +50,7 @@ export async function downloadTrack(url, destination, { signal, onProgress, refe
     if (!validateUrl(response.url)) throw new Error('媒体重定向到了不支持的域名，已停止。');
     const length = Number(response.headers.get('content-length'));
     const maxBytes = 1024 ** 3;
-    if (length > maxBytes) throw new Error('当前原型单条媒体限制为 1 GB。');
+    if (length > maxBytes) throw new Error('这个视频太大，画面或声音文件超过了 1 GB，暂时下载不了。');
     const file = await open(destination, 'wx', 0o600);
     let received = 0;
     let lastNotice = 0;
@@ -60,7 +60,7 @@ export async function downloadTrack(url, destination, { signal, onProgress, refe
         clearTimeout(timer);
         signal.throwIfAborted();
         received += chunk.length;
-        if (received > maxBytes) throw new Error('媒体大小超过原型的 1 GB 限制。');
+        if (received > maxBytes) throw new Error('这个视频太大，画面或声音文件超过了 1 GB，已停止下载。');
         let written = 0;
         while (written < chunk.length) {
           const result = await file.write(chunk, written, chunk.length - written);
